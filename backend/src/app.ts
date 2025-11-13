@@ -5,6 +5,7 @@ import { errorConverter, errorHandler } from './middlewares/error.ts';
 import { authLimiter } from './middlewares/rateLimiter.ts';
 import xss from './middlewares/xss.ts';
 import routes from './routes/v1/index.ts';
+import statisticsRoute from './routes/v1/statistics.route.ts';
 import ApiError from './utils/ApiError.ts';
 import compression from 'compression';
 import cors from 'cors';
@@ -55,6 +56,9 @@ app.get('/', (req, res) => {
 app.get('/api/v1/health', (req, res) => {
     res.send('OK');
 });
+
+// statistics api route (publicly accessible)
+app.use('/api/stats', statisticsRoute);
 
 // v1 api routes
 app.use('/api/v1', routes);

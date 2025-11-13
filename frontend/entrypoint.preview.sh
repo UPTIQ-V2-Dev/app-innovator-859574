@@ -3,6 +3,32 @@
 # This script installs necessary dependencies for a project, generates the prisma client and migrates the database, before starting up. The project directory, path depends on the project path.
 set -e
 
+# Function to check and install pnpm if not available
+setup_package_manager() {
+    if command -v pnpm >/dev/null 2>&1; then
+        echo "✅ pnpm is available"
+        PACKAGE_MANAGER="pnpm"
+    elif command -v npm >/dev/null 2>&1; then
+        echo "⚠️  pnpm not found, installing globally with npm..."
+        npm install -g pnpm || {
+            echo "❌ Failed to install pnpm, falling back to npm"
+            PACKAGE_MANAGER="npm"
+        }
+        if command -v pnpm >/dev/null 2>&1; then
+            PACKAGE_MANAGER="pnpm"
+        else
+            PACKAGE_MANAGER="npm"
+        fi
+    else
+        echo "❌ Neither pnpm nor npm found!"
+        exit 1
+    fi
+    echo "📦 Using package manager: $PACKAGE_MANAGER"
+}
+
+# Initialize package manager
+setup_package_manager
+
 # Check if project path exists
 if [ ! -d "$PROJECT_PATH" ]; then
     echo "Error: Project directory '$PROJECT_PATH' does not exist"
@@ -22,8 +48,8 @@ start_server() {
         echo "Using custom start command: $START_COMMAND"
         $START_COMMAND &
     else
-        echo "Using default command: pnpm dev"
-        pnpm dev &
+        echo "Using default command: $PACKAGE_MANAGER dev"
+        $PACKAGE_MANAGER dev &
     fi
     SERVER_PID=$!
     echo "Server started with PID: $SERVER_PID"
@@ -53,7 +79,7 @@ while true; do
 
         if [ "$NEEDS_INSTALL" = true ]; then
             echo "Installing dependencies..."
-            CI=true pnpm install
+            CI=true $PACKAGE_MANAGER install
             openssl md5 -r package.json | awk '{print $1}' > "$CHECKSUM_FILE"
             
             # Restart server after successful dependency installation
@@ -65,13 +91,13 @@ while true; do
             fi
         fi
     else
-        CI=true pnpm install
+        CI=true $PACKAGE_MANAGER install
     fi
   sleep 30
 done &
 
 # Install dependencies
-pnpm install
+$PACKAGE_MANAGER install
 
 # Start the server using the function
 start_server
